@@ -1,0 +1,1621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MOON :: TRANSCRIBE</title>
+  <style>
+    :root { color-scheme: light; }
+    * { border-radius: 0; box-shadow: none; }
+    html, body {
+      margin: 0;
+      background: #C0C0C0;
+      color: #000;
+      font-family: "MS Sans Serif", Tahoma, Geneva, sans-serif;
+      font-size: 13px;
+      line-height: 1.25;
+    }
+    .titlebar {
+      background: #000080;
+      color: #fff;
+      font-weight: bold;
+      letter-spacing: 0.06em;
+      padding: 3px 8px;
+    }
+    main { max-width: 44rem; margin: 0 auto; padding: 6px 10px 18px; }
+    h1 {
+      margin: 8px 0 2px;
+      text-align: center;
+      font-family: "Times New Roman", Times, serif;
+      font-size: 22px;
+      font-weight: bold;
+    }
+    h2 { margin: 2px 0 4px; font-size: 13px; }
+    hr {
+      border: 0;
+      border-top: 1px solid #808080;
+      border-bottom: 1px solid #fff;
+      margin: 7px 0;
+      height: 0;
+    }
+    a { color: #0000EE; }
+    a:visited { color: #551A8B; }
+    label { display: block; margin: 4px 0 2px; }
+    input[type="text"], select, button { font-family: inherit; font-size: 13px; }
+    input[type="text"], select {
+      width: 100%;
+      box-sizing: border-box;
+      background: #fff;
+      color: #000;
+      border: 2px solid;
+      border-color: #404040 #fff #fff #404040;
+      padding: 1px 3px;
+    }
+    button {
+      background: #C0C0C0;
+      color: #000;
+      border: 2px solid;
+      border-color: #fff #404040 #404040 #fff;
+      padding: 2px 12px;
+      min-width: 4.5rem;
+    }
+    button:active:not(:disabled) { border-color: #404040 #fff #fff #404040; }
+    button:disabled { color: #808080; }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 4px 0; }
+    .format { margin: 6px 0 2px; }
+    .format label { display: inline; margin: 0 12px 0 4px; }
+    .indicators { margin: 2px 0 4px; }
+    .lamp {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      margin: 0 4px 0 0;
+      vertical-align: -1px;
+      background: #404040;
+      border: 1px solid #000;
+    }
+    .lamp.on { background: #00c000; }
+    .lamp.wait { background: #c0c000; }
+    .lamp.off { background: #800000; }
+    .indicator { margin-right: 14px; white-space: nowrap; }
+    .status { margin: 2px 0; }
+    .error { margin: 2px 0; min-height: 1em; color: #800000; }
+    .meter { display: flex; gap: 2px; height: 14px; margin: 2px 0 4px; }
+    .meter span {
+      flex: 1 1 0;
+      background: #6d6d6d;
+      border: 1px solid #404040;
+    }
+    .meter span.on { background: #33ff00; border-color: #006600; }
+    .console {
+      background: #000;
+      border: 2px solid;
+      border-color: #404040 #fff #fff #404040;
+    }
+    .console-bar {
+      display: flex;
+      justify-content: space-between;
+      padding: 2px 6px;
+      color: #6db86d;
+      background: #000;
+      border-bottom: 1px solid #143014;
+      font-family: "Courier New", Courier, monospace;
+      font-size: 12px;
+    }
+    #console {
+      margin: 0;
+      min-height: 16rem;
+      max-height: 24rem;
+      overflow: auto;
+      padding: 6px 8px;
+      background: #000;
+      color: #33ff33;
+      font-family: "Courier New", Courier, monospace;
+      font-size: 13px;
+      line-height: 1.35;
+      white-space: pre-wrap;
+    }
+    #console .ts { color: #3d8f3d; }
+    #console .meta { color: #6db86d; }
+    #console .say { color: #33ff33; }
+    #console .dim { color: #1f6b1f; }
+    #log {
+      margin: 0;
+      height: 8rem;
+      overflow: auto;
+      padding: 4px 6px;
+      background: #000;
+      color: #33ff33;
+      font-family: "Courier New", Courier, monospace;
+      font-size: 12px;
+      line-height: 1.3;
+      white-space: pre-wrap;
+    }
+    .status:empty { display: none; margin: 0; }
+    .source {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      left: -9999px;
+      opacity: 0;
+    }
+    table.diag { border-collapse: collapse; width: 100%; }
+    table.diag th, table.diag td {
+      border: 1px solid #808080;
+      padding: 1px 6px;
+      text-align: left;
+      font-weight: normal;
+      vertical-align: top;
+    }
+    table.diag th { width: 11rem; background: #bdbdbd; }
+    table.diag td { font-family: "Courier New", Courier, monospace; }
+    ul { margin: 2px 0 6px; padding-left: 1.2rem; }
+    li { margin: 1px 0; }
+    details.diagnostics {
+      margin: 0;
+      border: 0;
+    }
+    details.diagnostics > summary {
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 13px;
+      margin: 2px 0 4px;
+      list-style: disclosure-closed;
+    }
+    details.diagnostics[open] > summary {
+      list-style: disclosure-open;
+    }
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .section-head h2 { margin: 2px 0 4px; }
+    .meeting-meta { margin: 1px 0; }
+    .meeting-actions { margin: 2px 0 6px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  </style>
+</head>
+<body>
+<div class="titlebar">MOON :: TRANSCRIBE</div>
+<main>
+  <h1>Moon Transcribe</h1>
+  <hr>
+
+  <h2>System status</h2>
+  <p class="indicators">
+    <span class="indicator"><span id="lamp-link" class="lamp off"></span>LINK <span id="link-text">OFFLINE</span></span>
+    <span class="indicator"><span id="lamp-gpu" class="lamp wait"></span>GPU <span id="gpu-text">WAIT</span></span>
+  </p>
+  <p id="status" class="status">Connecting…</p>
+  <p id="error" class="error"></p>
+  <hr>
+
+  <h2>Meeting</h2>
+  <label for="title">Title</label>
+  <div class="row">
+    <input id="title" type="text" maxlength="200" value="Note">
+    <button id="rename" type="button">Rename</button>
+  </div>
+
+  <label for="mic">Microphone</label>
+  <div class="row">
+    <select id="mic"></select>
+    <button id="load-mics" type="button">Load microphones</button>
+  </div>
+  <label class="check"><input id="retain-audio" type="checkbox"> Retain source audio after transcription</label>
+  <hr>
+
+  <h2>Input level</h2>
+  <div id="meter" class="meter" aria-hidden="true">
+    <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+  </div>
+  <hr>
+
+  <p class="format">Transcript format:
+    <label><input id="format-raw" type="radio" name="transcript-format" value="raw"> Raw</label>
+    <label><input id="format-clean" type="radio" name="transcript-format" value="clean" checked> Clean</label>
+  </p>
+  <div class="row">
+    <button id="start" type="button" disabled>Start</button>
+    <button id="stop" type="button" disabled>Stop</button>
+    <button id="copy" type="button">Copy</button>
+    <button id="download" type="button">Save TXT</button>
+  </div>
+  <hr>
+
+  <div class="console">
+    <div class="console-bar"><span>TRANSCRIPT</span><span id="timer">00:00</span></div>
+    <pre id="console"></pre>
+  </div>
+  <textarea id="transcript" class="source" readonly></textarea>
+  <hr>
+
+  <details class="diagnostics">
+    <summary>System diagnostics</summary>
+    <h2>Server</h2>
+    <table class="diag">
+      <tr><th>Version</th><td id="diag-version">N/A</td></tr>
+      <tr><th>Hostname</th><td id="diag-host">N/A</td></tr>
+      <tr><th>Uptime</th><td id="diag-uptime">N/A</td></tr>
+      <tr><th>GPU</th><td id="diag-gpu">N/A</td></tr>
+      <tr><th>Temperature</th><td id="diag-temp">N/A</td></tr>
+      <tr><th>Utilization</th><td id="diag-util">N/A</td></tr>
+      <tr><th>VRAM</th><td id="diag-mem">N/A</td></tr>
+      <tr><th>Model</th><td id="diag-model">N/A</td></tr>
+      <tr><th>Engine</th><td id="diag-engine">N/A</td></tr>
+      <tr><th>Device</th><td id="diag-device">N/A</td></tr>
+      <tr><th>Disk free</th><td id="diag-disk">N/A</td></tr>
+      <tr><th>Retained audio</th><td id="diag-retained-total">N/A</td></tr>
+      <tr><th>Title job</th><td id="diag-title-job">idle</td></tr>
+      <tr><th>Title model</th><td id="diag-title-model">N/A</td></tr>
+      <tr><th>Title result</th><td id="diag-title-result">N/A</td></tr>
+    </table>
+    <h2>Session</h2>
+    <table class="diag">
+      <tr><th>Recording</th><td id="diag-phase">idle</td></tr>
+      <tr><th>Session</th><td id="diag-session">N/A</td></tr>
+      <tr><th>Input</th><td id="diag-input">N/A</td></tr>
+      <tr><th>Sample rate</th><td id="diag-rate">N/A</td></tr>
+      <tr><th>Captured</th><td id="diag-captured-time">N/A</td></tr>
+      <tr><th>Segments captured</th><td id="diag-captured">N/A</td></tr>
+      <tr><th>Segments uploaded</th><td id="diag-uploaded">N/A</td></tr>
+      <tr><th>Segments processed</th><td id="diag-processed">N/A</td></tr>
+      <tr><th>Pending uploads</th><td id="diag-local">0</td></tr>
+      <tr><th>Server queue</th><td id="diag-queue">0</td></tr>
+      <tr><th>Failed segments</th><td id="diag-failed">N/A</td></tr>
+      <tr><th>Upload retries</th><td id="diag-retries">0</td></tr>
+      <tr><th>Last upload</th><td id="diag-last-upload">N/A</td></tr>
+      <tr><th>Last inference</th><td id="diag-last-infer">N/A</td></tr>
+      <tr><th>Average inference</th><td id="diag-avg-infer">N/A</td></tr>
+      <tr><th>Captured audio</th><td id="diag-audio">N/A</td></tr>
+      <tr><th>Retention</th><td id="diag-retention">N/A</td></tr>
+      <tr><th>Retained audio</th><td id="diag-retained">N/A</td></tr>
+    </table>
+    <h2>Event log</h2>
+    <div class="console"><pre id="log">Waiting for events.</pre></div>
+    <div class="row">
+      <button id="copy-diag" type="button">Copy diagnostics</button>
+      <button id="save-log" type="button">Save debug log</button>
+    </div>
+  </details>
+  <textarea id="diag-copy" class="source" readonly></textarea>
+  <textarea id="export-text" class="source" readonly></textarea>
+  <hr>
+
+  <div class="section-head">
+    <h2>Previous transcripts</h2>
+    <a href="/archive">View all transcripts</a>
+  </div>
+  <ul id="history"></ul>
+  <div id="recoverable" hidden>
+    <h2>Recoverable meetings</h2>
+    <ul id="active"></ul>
+  </div>
+</main>
+<script src="/sequence.js"></script>
+<script>
+const statusEl = document.querySelector("#status");
+const errorEl = document.querySelector("#error");
+const titleEl = document.querySelector("#title");
+const micEl = document.querySelector("#mic");
+const meterEl = document.querySelector("#meter");
+const timerEl = document.querySelector("#timer");
+const transcriptEl = document.querySelector("#transcript");
+const consoleEl = document.querySelector("#console");
+const startBtn = document.querySelector("#start");
+const stopBtn = document.querySelector("#stop");
+const CHUNK_SAMPLES = 16000 * 15;
+
+const state = {
+  ready: false,
+  online: false,
+  queue: 0,
+  localPending: 0,
+  recording: false,
+  capture: false,
+  sessionId: null,
+  title: "Note",
+  titleSessionId: null,
+  titleJob: "idle",
+  titleModel: "",
+  titleDetail: "",
+  startedAt: 0,
+  nextSequence: 0,
+  emittedSamples: 0,
+  pending: new Float32Array(0),
+  context: null,
+  stream: null,
+  timer: null,
+  gpu: "",
+  memory: null,
+  model: "",
+  device: "",
+  compute: "",
+  engine: "",
+  version: "",
+  hostname: "",
+  uptime: null,
+  temperature: null,
+  utilization: null,
+  diskFree: null,
+  diskTotal: null,
+  retainedTotal: null,
+  retainAudio: false,
+  usage: null,
+  phase: "idle",
+  localTotal: 0,
+  localUnackedMs: 0,
+  uploadRetries: 0,
+  attempts: {},
+  lastUpload: null,
+  inputRate: null,
+  captureRate: null,
+  deviceLabel: "",
+  eventSeq: 0,
+  events: [],
+  linkKnown: false,
+  wasOnline: false,
+};
+
+const MAX_EVENTS = 200;
+
+function setError(message) {
+  errorEl.textContent = message || "";
+  if (!message) return;
+  const line = `error: ${message}`;
+  const last = state.events[state.events.length - 1] || "";
+  if (last.endsWith(line)) return;
+  logEvent(line);
+}
+
+function logEvent(message) {
+  const stamp = new Date().toISOString();
+  state.events.push(`${stamp}  ${message}`);
+  if (state.events.length > MAX_EVENTS) state.events.splice(0, state.events.length - MAX_EVENTS);
+  renderLog();
+}
+
+function ingestEvents(events) {
+  let added = false;
+  for (const event of events || []) {
+    if (!event || event.seq <= state.eventSeq) continue;
+    state.eventSeq = event.seq;
+    state.events.push(`${event.ts}  ${event.message}`);
+    added = true;
+  }
+  if (state.events.length > MAX_EVENTS) state.events.splice(0, state.events.length - MAX_EVENTS);
+  if (added) renderLog();
+}
+
+function renderLog() {
+  const log = document.querySelector("#log");
+  log.textContent = state.events.length ? state.events.join("\n") : "Waiting for events.";
+  log.scrollTop = log.scrollHeight;
+}
+
+function textOrNA(value) {
+  return value === null || value === undefined || value === "" ? "N/A" : String(value);
+}
+
+function formatBytes(bytes) {
+  if (bytes === null || bytes === undefined) return "N/A";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KiB`;
+  if (bytes < 1073741824) return `${(bytes / 1048576).toFixed(1)} MiB`;
+  return `${(bytes / 1073741824).toFixed(1)} GiB`;
+}
+
+function formatUptime(seconds) {
+  if (seconds === null || seconds === undefined) return "N/A";
+  const total = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  return `${hours}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function formatMs(value) {
+  if (value === null || value === undefined) return "N/A";
+  return `${Math.round(value)} ms`;
+}
+
+function formatDuration(ms) {
+  if (ms === null || ms === undefined) return "N/A";
+  const total = Math.max(0, Math.round(ms));
+  const minutes = Math.floor(total / 60000);
+  const seconds = Math.floor((total % 60000) / 1000);
+  const milli = total % 1000;
+  return `${minutes}:${String(seconds).padStart(2, "0")}.${String(milli).padStart(3, "0")}`;
+}
+
+function formatLocalDateTime(iso) {
+  if (!iso) return "N/A";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return String(iso);
+  return date.toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
+function audioAvailability(item) {
+  if (item.audio_status === "retained" || item.audio_status === "partial") {
+    return `${item.audio_status} (${formatBytes(item.audio_bytes)})`;
+  }
+  return "unavailable";
+}
+
+function saveTextFile(name, text) {
+  const blob = new Blob([text], { type: "text/plain" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+async function downloadTranscript(item, kind) {
+  const response = await fetch(`/api/transcripts/${item.id}.txt`);
+  if (!response.ok) throw new Error("Transcript download failed.");
+  const raw = await response.text();
+  const body = kind === "raw" ? raw : cleanTranscript(raw, item.title);
+  saveTextFile(exportFilename(item.title, kind), body);
+}
+
+function diagnosticsText() {
+  return [...document.querySelectorAll("table.diag tr")].map((row) => {
+    return `${row.querySelector("th").textContent}: ${row.querySelector("td").textContent}`;
+  }).join("\n");
+}
+
+function setLevel(fraction) {
+  const lit = Math.round(Math.max(0, Math.min(1, fraction)) * meterEl.children.length);
+  Array.from(meterEl.children).forEach((segment, index) => {
+    segment.classList.toggle("on", index < lit);
+  });
+}
+
+function setTranscript(text) {
+  transcriptEl.value = text || "";
+  consoleEl.replaceChildren();
+  if (!transcriptEl.value) {
+    const empty = document.createElement("span");
+    empty.className = "dim";
+    empty.textContent = "Waiting for speech.";
+    consoleEl.append(empty);
+    return;
+  }
+  const lines = transcriptEl.value.split("\n");
+  lines.forEach((line, index) => {
+    if (index) consoleEl.append(document.createTextNode("\n"));
+    const match = line.match(/^\[(.+?) --> (.+?)\]\s?(.*)$/);
+    if (match) {
+      const stampEl = document.createElement("span");
+      stampEl.className = "ts";
+      stampEl.textContent = `[${match[1]} --> ${match[2]}] `;
+      const said = document.createElement("span");
+      said.className = "say";
+      said.textContent = match[3];
+      consoleEl.append(stampEl, said);
+    } else {
+      const meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent = line;
+      consoleEl.append(meta);
+    }
+  });
+  if (state.recording) consoleEl.scrollTop = consoleEl.scrollHeight;
+}
+
+function renderStatus() {
+  document.querySelector("#link-text").textContent = state.online ? "ONLINE" : "OFFLINE";
+  document.querySelector("#gpu-text").textContent = state.ready ? "READY" : "WAIT";
+  document.querySelector("#lamp-link").className = `lamp ${state.online ? "on" : "off"}`;
+  document.querySelector("#lamp-gpu").className = `lamp ${state.ready ? "on" : "wait"}`;
+  if (!state.online) {
+    statusEl.textContent = "Offline. Audio stays on this Mac until the link returns.";
+  } else if (state.recording) {
+    statusEl.textContent = "Recording — provisional transcription";
+  } else if (state.phase === "finalizing" || state.phase === "stopping") {
+    statusEl.textContent = "Finalizing — processing complete recording";
+  } else if (state.phase === "complete") {
+    statusEl.textContent = "Complete — final transcript available";
+  } else {
+    statusEl.textContent = "";
+  }
+  document.querySelector("#diag-version").textContent = textOrNA(state.version);
+  document.querySelector("#diag-host").textContent = textOrNA(state.hostname);
+  document.querySelector("#diag-uptime").textContent = formatUptime(state.uptime);
+  document.querySelector("#diag-gpu").textContent = textOrNA(state.gpu);
+  document.querySelector("#diag-temp").textContent = state.temperature === null || state.temperature === undefined
+    ? "N/A"
+    : `${Math.round(state.temperature)} C`;
+  document.querySelector("#diag-util").textContent = state.utilization === null || state.utilization === undefined
+    ? "N/A"
+    : `${Math.round(state.utilization)}%`;
+  document.querySelector("#diag-mem").textContent = state.memory
+    ? `${state.memory.used_mib} / ${state.memory.total_mib} MiB`
+    : "N/A";
+  document.querySelector("#diag-model").textContent = textOrNA(state.model);
+  document.querySelector("#diag-engine").textContent = textOrNA(state.engine);
+  document.querySelector("#diag-device").textContent = state.device ? `${state.device} ${state.compute}` : "N/A";
+  document.querySelector("#diag-disk").textContent = state.diskFree === null
+    ? "N/A"
+    : `${formatBytes(state.diskFree)} free / ${formatBytes(state.diskTotal)}`;
+  const usage = state.usage;
+  const hasSession = Boolean(state.sessionId);
+  document.querySelector("#diag-retained-total").textContent = state.online && state.retainedTotal !== null
+    ? formatBytes(state.retainedTotal)
+    : "N/A";
+  document.querySelector("#diag-title-job").textContent = textOrNA(state.titleJob || "idle");
+  document.querySelector("#diag-title-model").textContent = textOrNA(state.titleModel);
+  document.querySelector("#diag-title-result").textContent = textOrNA(state.titleDetail);
+  const retainBox = document.querySelector("#retain-audio");
+  retainBox.disabled = Boolean(state.sessionId);
+  if (state.sessionId) retainBox.checked = Boolean(state.retainAudio);
+  const policy = usage
+    ? (usage.retain_audio ? "keep source audio" : "delete after transcription")
+    : (hasSession ? (state.retainAudio ? "keep source audio" : "delete after transcription") : "N/A");
+  document.querySelector("#diag-retention").textContent = policy;
+  document.querySelector("#diag-retained").textContent = usage
+    ? formatBytes(usage.retained_bytes)
+    : (hasSession ? "0 B" : "N/A");
+  document.querySelector("#diag-phase").textContent = recordingLabel();
+  document.querySelector("#diag-session").textContent = textOrNA(state.sessionId);
+  document.querySelector("#diag-input").textContent = textOrNA(state.deviceLabel);
+  document.querySelector("#diag-rate").textContent = state.captureRate
+    ? (state.inputRate ? `${state.captureRate} Hz, input ${state.inputRate} Hz` : `${state.captureRate} Hz`)
+    : "N/A";
+  const capturedMs = hasSession ? capturedDurationMs() : null;
+  document.querySelector("#diag-captured-time").textContent = hasSession ? formatDuration(capturedMs) : "N/A";
+  document.querySelector("#diag-captured").textContent = hasSession ? String(capturedCount()) : "N/A";
+  document.querySelector("#diag-uploaded").textContent = usage ? String(usage.uploaded) : (hasSession ? "0" : "N/A");
+  document.querySelector("#diag-processed").textContent = usage ? String(usage.processed) : (hasSession ? "0" : "N/A");
+  document.querySelector("#diag-local").textContent = hasSession ? String(state.localPending) : "0";
+  document.querySelector("#diag-queue").textContent = state.online ? String(state.queue) : "N/A";
+  document.querySelector("#diag-failed").textContent = usage ? String(usage.failed) : (hasSession ? "0" : "N/A");
+  document.querySelector("#diag-retries").textContent = String(state.uploadRetries);
+  document.querySelector("#diag-last-upload").textContent = textOrNA(state.lastUpload);
+  document.querySelector("#diag-last-infer").textContent = formatMs(usage ? usage.last_inference_ms : null);
+  document.querySelector("#diag-avg-infer").textContent = formatMs(usage ? usage.average_inference_ms : null);
+  document.querySelector("#diag-audio").textContent = usage ? formatBytes(usage.audio_bytes) : (hasSession ? "0 B" : "N/A");
+}
+
+function recordingLabel() {
+  if (state.recording) return "recording — provisional transcription";
+  if (state.phase === "stopping") return "stopping";
+  if (state.phase === "finalizing") return "finalizing — processing complete recording";
+  if (state.phase === "complete") return "complete — final transcript available";
+  if (state.sessionId) return "active";
+  return "idle";
+}
+
+function capturedCount() {
+  const uploaded = state.usage ? state.usage.uploaded : 0;
+  return Math.max(state.localTotal, state.nextSequence, uploaded);
+}
+
+function capturedDurationMs() {
+  const serverMs = state.usage ? state.usage.duration_ms : 0;
+  const pendingMs = Math.round(state.pending.length / 16000 * 1000);
+  return serverMs + (state.localUnackedMs || 0) + pendingMs;
+}
+
+function formatElapsed(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const minutes = String(Math.floor(total / 60)).padStart(2, "0");
+  const seconds = String(total % 60).padStart(2, "0");
+  return `${minutes}:${seconds}`;
+}
+
+function openDb() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open("moon-transcribe", 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains("chunks")) db.createObjectStore("chunks", { keyPath: "key" });
+      if (!db.objectStoreNames.contains("meetings")) db.createObjectStore("meetings", { keyPath: "id" });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function txDone(tx) {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+async function saveChunk(record) {
+  const db = await openDb();
+  const tx = db.transaction("chunks", "readwrite");
+  tx.objectStore("chunks").put(record);
+  await txDone(tx);
+  db.close();
+}
+
+async function saveMeeting(record) {
+  const db = await openDb();
+  const tx = db.transaction("meetings", "readwrite");
+  tx.objectStore("meetings").put(record);
+  await txDone(tx);
+  db.close();
+}
+
+async function allChunks(sessionId) {
+  const db = await openDb();
+  const tx = db.transaction("chunks", "readonly");
+  const request = tx.objectStore("chunks").getAll();
+  const rows = await new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error);
+  });
+  db.close();
+  return rows.filter((row) => row.sessionId === sessionId).sort((a, b) => a.sequence - b.sequence);
+}
+
+async function loadMeeting(sessionId) {
+  const db = await openDb();
+  const tx = db.transaction("meetings", "readonly");
+  const request = tx.objectStore("meetings").get(sessionId);
+  const row = await new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error);
+  });
+  db.close();
+  return row;
+}
+
+function wavSamples(wav) {
+  const bytes = wav && wav.byteLength ? wav.byteLength : 0;
+  if (bytes <= 44) return 0;
+  return (bytes - 44) / 2;
+}
+
+function chunkFacts(rows) {
+  return rows.map((row) => ({
+    sequence: row.sequence,
+    samples: wavSamples(row.wav),
+    acked: Boolean(row.acked),
+  }));
+}
+
+async function currentSession() {
+  if (!state.sessionId) return null;
+  const response = await fetch(`/api/sessions/${state.sessionId}`);
+  if (!response.ok) return null;
+  return response.json();
+}
+
+async function reconcileOpenSession(session) {
+  const rows = state.sessionId ? await allChunks(state.sessionId) : [];
+  const saved = state.sessionId ? await loadMeeting(state.sessionId) : null;
+  const boundary = recoveryBoundary({
+    serverNext: session && Number.isInteger(session.next_sequence) ? session.next_sequence : 0,
+    serverSequences: session && session.received ? session.received : [],
+    localChunks: chunkFacts(rows),
+    persistedNext: Math.max(
+      state.nextSequence,
+      saved && Number.isInteger(saved.nextSequence) ? saved.nextSequence : 0,
+    ),
+    persistedEmitted: Math.max(
+      state.emittedSamples,
+      saved && Number.isInteger(saved.emittedSamples) ? saved.emittedSamples : 0,
+    ),
+  });
+  state.nextSequence = boundary.nextSequence;
+  state.emittedSamples = boundary.emittedSamples;
+  await rememberMeeting();
+  return boundary;
+}
+
+async function deleteSessionLocal(sessionId) {
+  const db = await openDb();
+  const tx = db.transaction(["chunks", "meetings"], "readwrite");
+  const chunks = await new Promise((resolve, reject) => {
+    const request = tx.objectStore("chunks").getAll();
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error);
+  });
+  chunks.filter((row) => row.sessionId === sessionId).forEach((row) => tx.objectStore("chunks").delete(row.key));
+  tx.objectStore("meetings").delete(sessionId);
+  await txDone(tx);
+  db.close();
+}
+
+function encodeWav(samples, rate) {
+  const buffer = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(buffer);
+  const write = (offset, text) => {
+    for (let index = 0; index < text.length; index += 1) view.setUint8(offset + index, text.charCodeAt(index));
+  };
+  write(0, "RIFF");
+  view.setUint32(4, 36 + samples.length * 2, true);
+  write(8, "WAVE");
+  write(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  write(36, "data");
+  view.setUint32(40, samples.length * 2, true);
+  let offset = 44;
+  for (let index = 0; index < samples.length; index += 1) {
+    const value = Math.max(-1, Math.min(1, samples[index]));
+    view.setInt16(offset, value < 0 ? value * 0x8000 : value * 0x7fff, true);
+    offset += 2;
+  }
+  return buffer;
+}
+
+function downsample(input, inRate, outRate) {
+  if (inRate === outRate) return input;
+  const ratio = inRate / outRate;
+  const length = Math.floor(input.length / ratio);
+  const output = new Float32Array(length);
+  for (let index = 0; index < length; index += 1) {
+    const position = index * ratio;
+    const left = Math.floor(position);
+    const right = Math.min(left + 1, input.length - 1);
+    const mix = position - left;
+    output[index] = input[left] * (1 - mix) + input[right] * mix;
+  }
+  return output;
+}
+
+async function rememberMeeting() {
+  if (!state.sessionId) return;
+  await saveMeeting({
+    id: state.sessionId,
+    title: state.title,
+    startedAt: state.startedAt,
+    nextSequence: state.nextSequence,
+    emittedSamples: state.emittedSamples,
+  });
+}
+
+async function emit(samples) {
+  const sequence = state.nextSequence;
+  state.nextSequence += 1;
+  const startMs = Math.round(state.emittedSamples / 16000 * 1000);
+  state.emittedSamples += samples.length;
+  await saveChunk({
+    key: `${state.sessionId}:${sequence}`,
+    sessionId: state.sessionId,
+    sequence,
+    startMs,
+    acked: false,
+    wav: encodeWav(samples, 16000),
+  });
+  await rememberMeeting();
+  await refreshLocalPending();
+  logEvent(`segment ${sequence} captured, ${samples.length} samples`);
+  uploadPending().catch(() => {});
+}
+
+function appendSamples(samples) {
+  if (!state.capture || samples.length === 0) return;
+  const next = new Float32Array(state.pending.length + samples.length);
+  next.set(state.pending);
+  next.set(samples, state.pending.length);
+  state.pending = next;
+  while (state.pending.length >= CHUNK_SAMPLES) {
+    const cut = state.pending.slice(0, CHUNK_SAMPLES);
+    state.pending = state.pending.slice(CHUNK_SAMPLES);
+    emit(cut).catch((error) => setError(error.message));
+  }
+}
+
+async function flushPartial() {
+  if (state.pending.length === 0) return;
+  const tail = state.pending;
+  state.pending = new Float32Array(0);
+  await emit(tail);
+}
+
+async function refreshLocalPending() {
+  if (!state.sessionId) {
+    state.localPending = 0;
+    state.localTotal = 0;
+    state.localUnackedMs = 0;
+    renderStatus();
+    return;
+  }
+  const rows = await allChunks(state.sessionId);
+  state.localTotal = rows.length;
+  const pending = rows.filter((row) => !row.acked);
+  state.localPending = pending.length;
+  state.localUnackedMs = pending.reduce((sum, row) => {
+    const bytes = row.wav && row.wav.byteLength ? row.wav.byteLength : 0;
+    if (bytes <= 44) return sum;
+    return sum + Math.round((bytes - 44) / 2 / 16000 * 1000);
+  }, 0);
+  renderStatus();
+}
+
+async function uploadOne(row) {
+  const body = new FormData();
+  body.append("sequence", String(row.sequence));
+  body.append("start_ms", String(row.startMs));
+  body.append("file", new Blob([row.wav], { type: "audio/wav" }), `${row.sequence}.wav`);
+  const response = await fetch(`/api/sessions/${row.sessionId}/segments`, { method: "POST", body });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    throw new Error(payload.detail || `Upload failed (${response.status})`);
+  }
+  const payload = await response.json();
+  if (!payload.acked) throw new Error("Server did not acknowledge the audio.");
+  row.acked = true;
+  await saveChunk(row);
+}
+
+async function uploadPending() {
+  if (!state.sessionId) return;
+  const rows = (await allChunks(state.sessionId)).filter((row) => !row.acked);
+  for (const row of rows) {
+    const attempt = (state.attempts[row.key] || 0) + 1;
+    state.attempts[row.key] = attempt;
+    try {
+      await uploadOne(row);
+      state.online = true;
+      state.lastUpload = new Date().toISOString();
+      logEvent(attempt > 1 ? `segment ${row.sequence} upload recovered` : `segment ${row.sequence} uploaded`);
+    } catch (error) {
+      state.online = false;
+      if (attempt > 1) {
+        state.uploadRetries += 1;
+        logEvent(`segment ${row.sequence} upload retry`);
+      }
+      setError(error.message);
+      break;
+    }
+  }
+  await refreshLocalPending();
+}
+
+async function pollSession() {
+  if (!state.sessionId) return;
+  try {
+    const response = await fetch(`/api/sessions/${state.sessionId}`);
+    if (!response.ok) return;
+    const session = await response.json();
+    state.online = true;
+    setTranscript(session.entries.map((entry) => sessionLine(entry)).join("\n"));
+    if (session.status === "finalizing") {
+      state.phase = "finalizing";
+    }
+    if (localAudioMayBeRemoved(session)) {
+      setTranscript(session.transcript);
+      await deleteSessionLocal(session.id);
+      logEvent("local temporary audio removed");
+      state.sessionId = null;
+      state.recording = false;
+      state.phase = "complete";
+      clearSessionDiagnostics();
+      stopBtn.disabled = true;
+      startBtn.disabled = !state.ready;
+      await refreshLists();
+    } else if (session.status === "finalizing" && session.finalize_error) {
+      state.phase = "active";
+      setError(`Finalization failed (${session.finalize_error}). Provisional text and audio were kept.`);
+    }
+  } catch (error) {
+    state.online = false;
+  }
+  renderStatus();
+}
+
+function localAudioMayBeRemoved(session) {
+  if (!session || session.status !== "finalized") return false;
+  if (session.retain_audio) return session.audio_status === "retained";
+  return true;
+}
+
+function sessionLine(entry) {
+  return `[${stamp(entry.start_ms)} --> ${stamp(entry.end_ms)}] ${entry.text}`;
+}
+
+function stamp(ms) {
+  const value = Math.max(0, ms);
+  const milli = String(value % 1000).padStart(3, "0");
+  const total = Math.floor(value / 1000);
+  const seconds = String(total % 60).padStart(2, "0");
+  const minutes = String(Math.floor(total / 60) % 60).padStart(2, "0");
+  const hours = Math.floor(total / 3600);
+  return hours ? `${String(hours).padStart(2, "0")}:${minutes}:${seconds}.${milli}` : `${minutes}:${seconds}.${milli}`;
+}
+
+function clearSessionDiagnostics() {
+  state.usage = null;
+  state.retainAudio = false;
+  const retainBox = document.querySelector("#retain-audio");
+  if (retainBox) retainBox.checked = false;
+  state.localPending = 0;
+  state.localTotal = 0;
+  state.localUnackedMs = 0;
+  state.phase = "idle";
+  state.deviceLabel = "";
+  state.inputRate = null;
+  state.captureRate = null;
+  state.lastUpload = null;
+  state.uploadRetries = 0;
+  state.attempts = {};
+}
+
+async function refreshStatus() {
+  const wasOnline = state.online;
+  const params = new URLSearchParams();
+  params.set("since", String(state.eventSeq));
+  if (state.sessionId) params.set("session", state.sessionId);
+  try {
+    const response = await fetch(`/api/status?${params.toString()}`);
+    if (!response.ok) throw new Error("status");
+    const body = await response.json();
+    state.online = true;
+    state.ready = body.ready;
+    state.queue = body.queue_depth;
+    state.gpu = body.gpu || "";
+    state.memory = body.gpu_memory;
+    state.model = body.model || "";
+    state.device = body.device || "";
+    state.compute = body.compute_type || "";
+    state.engine = body.engine || "";
+    state.version = body.version || "";
+    state.hostname = body.hostname || "";
+    state.uptime = body.uptime_s;
+    state.temperature = body.gpu_temperature_c;
+    state.utilization = body.gpu_utilization_pct;
+    state.diskFree = body.disk_free_bytes;
+    state.diskTotal = body.disk_total_bytes;
+    state.retainedTotal = body.retained_bytes;
+    state.usage = body.session;
+    const titleJob = body.title_generation || {};
+    const titleDone = titleJob.state === "done" && state.titleJob !== "done";
+    state.titleJob = titleJob.state || "idle";
+    state.titleModel = titleJob.model || "";
+    state.titleDetail = titleJob.detail || "";
+    ingestEvents(body.events);
+    if (titleDone) refreshLists().catch(() => {});
+    if (!state.recording && state.phase !== "stopping" && state.phase !== "finalizing") {
+      startBtn.disabled = !state.ready;
+    }
+  } catch (error) {
+    state.online = false;
+  }
+  if (!state.linkKnown) {
+    if (state.online) logEvent("server connected");
+  } else if (wasOnline !== state.online) {
+    logEvent(state.online ? "server connected" : "server disconnected");
+  }
+  state.linkKnown = true;
+  state.wasOnline = state.online;
+  renderStatus();
+}
+
+function appendMeetingItem(list, item, { openInConsole = false } = {}) {
+  const li = document.createElement("li");
+  const open = document.createElement("a");
+  open.href = `/api/transcripts/${item.id}.txt`;
+  open.textContent = item.title;
+  open.addEventListener("click", async (event) => {
+    event.preventDefault();
+    if (openInConsole) {
+      const response = await fetch(open.href);
+      setTranscript(await response.text());
+      titleEl.value = item.title;
+      state.title = item.title;
+      state.titleSessionId = item.id;
+      return;
+    }
+    await downloadTranscript(item, "raw");
+  });
+  li.append(open);
+  const facts = document.createElement("div");
+  facts.className = "meeting-meta";
+  facts.textContent = [
+    formatLocalDateTime(item.finalized_at),
+    `Duration ${formatDuration(item.audio_duration_ms)}`,
+    `Audio ${audioAvailability(item)}`,
+  ].join(" · ");
+  li.append(facts);
+  const actions = document.createElement("div");
+  actions.className = "meeting-actions";
+  const rawBtn = document.createElement("button");
+  rawBtn.type = "button";
+  rawBtn.textContent = "Raw";
+  rawBtn.addEventListener("click", () => {
+    downloadTranscript(item, "raw").catch((error) => setError(error.message));
+  });
+  const cleanBtn = document.createElement("button");
+  cleanBtn.type = "button";
+  cleanBtn.textContent = "Clean";
+  cleanBtn.addEventListener("click", () => {
+    downloadTranscript(item, "clean").catch((error) => setError(error.message));
+  });
+  const renameBtn = document.createElement("button");
+  renameBtn.type = "button";
+  renameBtn.textContent = "Rename";
+  renameBtn.addEventListener("click", () => {
+    renameMeeting(item.id, item.title).catch((error) => setError(error.message));
+  });
+  actions.append(rawBtn, cleanBtn, renameBtn);
+  const audioStatus = item.audio_status === "retained" || item.audio_status === "partial"
+    ? item.audio_status
+    : "unavailable";
+  if (audioStatus !== "unavailable") {
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Delete audio";
+    remove.addEventListener("click", () => {
+      deleteRetainedAudio(item).catch((error) => setError(error.message));
+    });
+    actions.append(remove);
+  }
+  li.append(actions);
+  list.append(li);
+}
+
+async function refreshLists() {
+  const history = document.querySelector("#history");
+  const active = document.querySelector("#active");
+  history.replaceChildren();
+  active.replaceChildren();
+  try {
+    const transcripts = await (await fetch("/api/transcripts?limit=5")).json();
+    for (const item of transcripts.transcripts) {
+      appendMeetingItem(history, item, { openInConsole: true });
+    }
+    const sessions = await (await fetch("/api/sessions")).json();
+    const recoverable = sessions.sessions.filter((session) => session.status !== "finalized");
+    document.querySelector("#recoverable").hidden = recoverable.length === 0;
+    for (const item of recoverable) {
+      const li = document.createElement("li");
+      const open = document.createElement("a");
+      open.href = `#${item.id}`;
+      open.textContent = `Resume ${item.title}`;
+      open.addEventListener("click", (event) => {
+        event.preventDefault();
+        resume(item);
+      });
+      li.append(open);
+      active.append(li);
+    }
+  } catch (error) {
+    state.online = false;
+  }
+}
+
+async function deleteRetainedAudio(item) {
+  const confirmed = window.confirm(`Delete retained audio for "${item.title}"? The transcript will be kept.`);
+  if (!confirmed) return;
+  const response = await fetch(`/api/sessions/${item.id}/audio`, { method: "DELETE" });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    throw new Error(typeof payload.detail === "string" ? payload.detail : "Audio could not be deleted.");
+  }
+  logEvent(`session ${item.id} retained audio deleted`);
+  await refreshLists();
+}
+
+async function resume(session) {
+  state.sessionId = session.id;
+  state.retainAudio = Boolean(session.retain_audio);
+  state.title = session.title;
+  state.titleSessionId = session.id;
+  titleEl.value = session.title;
+  state.startedAt = Date.parse(session.created_at) || Date.now();
+  setTranscript(session.entries.map(sessionLine).join("\n"));
+  stopBtn.disabled = false;
+  startBtn.disabled = !state.ready;
+  state.phase = "active";
+  logEvent(`session ${session.id} resumed`);
+  await reconcileOpenSession(session);
+  await uploadPending();
+  await reconcileOpenSession(session);
+  setError("");
+}
+
+async function loadMics() {
+  setError("");
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  stream.getTracks().forEach((track) => track.stop());
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  const current = micEl.value;
+  micEl.replaceChildren();
+  devices.filter((device) => device.kind === "audioinput").forEach((device) => {
+    const option = document.createElement("option");
+    option.value = device.deviceId;
+    option.textContent = device.label || "Microphone";
+    micEl.append(option);
+  });
+  if (current) micEl.value = current;
+  logEvent(`microphone list loaded, ${micEl.options.length} devices`);
+}
+
+async function renameMeeting(sessionId, currentTitle) {
+  const proposed = window.prompt("Meeting title", currentTitle || titleEl.value || "Note");
+  if (proposed === null) return;
+  const title = proposed.trim();
+  if (!title) {
+    setError("A meeting title cannot be empty.");
+    return;
+  }
+  const response = await fetch(`/api/sessions/${sessionId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title }),
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    throw new Error(typeof payload.detail === "string" ? payload.detail : "The meeting could not be renamed.");
+  }
+  if (state.titleSessionId === sessionId || state.sessionId === sessionId) {
+    state.title = title;
+    titleEl.value = title;
+    if (transcriptEl.value.startsWith(`${currentTitle}\n`)) {
+      setTranscript(`${title}\n${transcriptEl.value.slice(currentTitle.length + 1)}`);
+    }
+  }
+  logEvent(`session ${sessionId} renamed`);
+  await refreshLists();
+}
+
+async function start() {
+  setError("");
+  const title = titleEl.value.trim() || "Note";
+  titleEl.value = title;
+  if (!state.ready) {
+    setError("The model is not ready yet.");
+    return;
+  }
+  if (!state.sessionId) {
+    const response = await fetch("/api/sessions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title, retain_audio: document.querySelector("#retain-audio").checked }),
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(typeof payload.detail === "string" ? payload.detail : "Could not start the meeting.");
+    }
+    const session = await response.json();
+    state.sessionId = session.id;
+    state.titleSessionId = session.id;
+    state.retainAudio = Boolean(session.retain_audio);
+    state.title = title;
+    state.startedAt = Date.now();
+    state.nextSequence = 0;
+    state.emittedSamples = 0;
+    state.pending = new Float32Array(0);
+    state.uploadRetries = 0;
+    state.attempts = {};
+    state.lastUpload = null;
+    state.usage = null;
+    await rememberMeeting();
+    logEvent(`session ${session.id} opened`);
+    logEvent(state.retainAudio ? "retention keep source audio" : "retention delete after transcription");
+  } else {
+    let current = null;
+    try {
+      current = await currentSession();
+    } catch (error) {
+      current = null;
+    }
+    await reconcileOpenSession(current);
+  }
+  const deviceId = micEl.value;
+  state.stream = await navigator.mediaDevices.getUserMedia({
+    audio: {
+      deviceId: deviceId ? { exact: deviceId } : undefined,
+      channelCount: 1,
+      echoCancellation: true,
+      noiseSuppression: true,
+    },
+  });
+  state.context = new AudioContext();
+  const source = state.context.createMediaStreamSource(state.stream);
+  const analyser = state.context.createAnalyser();
+  analyser.fftSize = 1024;
+  source.connect(analyser);
+  const processor = `
+    class Capture extends AudioWorkletProcessor {
+      process(inputs) {
+        const channel = inputs[0] && inputs[0][0];
+        if (channel) this.port.postMessage(channel.slice(0));
+        return true;
+      }
+    }
+    registerProcessor("capture", Capture);
+  `;
+  const url = URL.createObjectURL(new Blob([processor], { type: "application/javascript" }));
+  await state.context.audioWorklet.addModule(url);
+  URL.revokeObjectURL(url);
+  const node = new AudioWorkletNode(state.context, "capture");
+  node.port.onmessage = (event) => {
+    appendSamples(downsample(event.data, state.context.sampleRate, 16000));
+  };
+  source.connect(node);
+  state.capture = true;
+  state.recording = true;
+  state.phase = "recording";
+  state.captureRate = 16000;
+  state.inputRate = state.context.sampleRate;
+  const selected = micEl.selectedOptions[0];
+  state.deviceLabel = selected && selected.textContent ? selected.textContent : "default";
+  logEvent(`microphone initialized: ${state.deviceLabel}, input ${state.inputRate} Hz`);
+  logEvent("recording started");
+  startBtn.disabled = true;
+  stopBtn.disabled = false;
+  const meter = new Uint8Array(analyser.fftSize);
+  state.timer = setInterval(() => {
+    analyser.getByteTimeDomainData(meter);
+    let energy = 0;
+    for (const sample of meter) {
+      const centered = (sample - 128) / 128;
+      energy += centered * centered;
+    }
+    setLevel(Math.sqrt(energy / meter.length) * 1.8);
+    timerEl.textContent = formatElapsed(Date.now() - state.startedAt);
+  }, 200);
+}
+
+async function stop() {
+  setError("");
+  state.phase = "stopping";
+  state.capture = false;
+  logEvent("recording stopped");
+  if (state.stream) state.stream.getTracks().forEach((track) => track.stop());
+  if (state.context) await state.context.close();
+  clearInterval(state.timer);
+  setLevel(0);
+  state.recording = false;
+  stopBtn.disabled = true;
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  await flushPartial();
+  const started = Date.now();
+  while (Date.now() - started < 30 * 60 * 1000) {
+    await uploadPending();
+    const rows = state.sessionId ? await allChunks(state.sessionId) : [];
+    if (rows.every((row) => row.acked)) break;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  const rows = state.sessionId ? await allChunks(state.sessionId) : [];
+  if (rows.some((row) => !row.acked)) {
+    state.phase = "active";
+    setError("Some audio is still on this Mac. Leave this page open; uploads will retry.");
+    stopBtn.disabled = false;
+    return;
+  }
+  let boundary = await reconcileOpenSession(await currentSession());
+  if (!boundary.ready) {
+    state.phase = "active";
+    setError("Some audio is still on this Mac. Leave this page open; uploads will retry.");
+    stopBtn.disabled = false;
+    return;
+  }
+  state.phase = "finalizing";
+  logEvent("finalization requested");
+  let lastSequence = boundary.lastSequence;
+  let response = await fetch(`/api/sessions/${state.sessionId}/finalize`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ last_sequence: lastSequence }),
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    const stale = payload.detail && payload.detail.reason === "stale";
+    if (stale) {
+      boundary = await reconcileOpenSession(await currentSession());
+      if (boundary.ready && boundary.lastSequence > lastSequence) {
+        lastSequence = boundary.lastSequence;
+        response = await fetch(`/api/sessions/${state.sessionId}/finalize`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ last_sequence: lastSequence }),
+        });
+      }
+    }
+  }
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    const missing = payload.detail && payload.detail.missing;
+    const reason = payload.detail && payload.detail.reason;
+    state.phase = "active";
+    if (missing) setError(`Still missing audio segments: ${missing.join(", ")}`);
+    else if (reason === "stale") setError("Finalizing did not include all stored audio. Audio was kept.");
+    else setError("Finalizing did not succeed. Audio was kept.");
+    stopBtn.disabled = false;
+    return;
+  }
+  let session = await response.json();
+  const deadline = Date.now() + 30 * 60 * 1000;
+  while (session.status !== "finalized" && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const follow = await fetch(`/api/sessions/${state.sessionId}`);
+    if (!follow.ok) continue;
+    session = await follow.json();
+  }
+  if (session.status !== "finalized") {
+    state.phase = session.finalize_error ? "active" : "finalizing";
+    setError(session.finalize_error
+      ? `Finalization failed (${session.finalize_error}). Provisional text and audio were kept.`
+      : "Finalizing — processing complete recording");
+    stopBtn.disabled = false;
+    return;
+  }
+  setTranscript(session.transcript);
+  if (state.sessionId && localAudioMayBeRemoved(session)) {
+    await deleteSessionLocal(state.sessionId);
+    logEvent("local temporary audio removed");
+    state.sessionId = null;
+    state.phase = "complete";
+    clearSessionDiagnostics();
+  } else if (session.retain_audio && session.audio_status !== "retained") {
+    state.phase = "active";
+    setError("Transcription finished, but the retained audio could not be verified. The copy on this Mac was kept.");
+    stopBtn.disabled = false;
+    return;
+  } else {
+    state.phase = "complete";
+  }
+  startBtn.disabled = !state.ready;
+  await refreshLists();
+  setError("");
+}
+
+document.querySelector("#rename").addEventListener("click", () => {
+  const sessionId = state.sessionId || state.titleSessionId;
+  if (!sessionId) {
+    setError("Record or open a meeting before renaming it.");
+    return;
+  }
+  renameMeeting(sessionId, titleEl.value.trim() || "Note").catch((error) => setError(error.message));
+});
+document.querySelector("#retain-audio").addEventListener("change", () => renderStatus());
+document.querySelector("#load-mics").addEventListener("click", () => {
+  loadMics().catch((error) => setError(error.message));
+});
+startBtn.addEventListener("click", () => {
+  start().catch((error) => {
+    setError(error.message);
+    state.recording = false;
+    state.capture = false;
+    state.phase = state.sessionId ? "active" : "idle";
+    startBtn.disabled = !state.ready || Boolean(state.sessionId);
+  });
+});
+stopBtn.addEventListener("click", () => {
+  stop().catch((error) => setError(error.message));
+});
+const PAUSE_MS = 4000;
+const BOUNDARY_GAP_MS = 150;
+const LINE_RE = /^\[(\d{2}:\d{2}(?::\d{2})?\.\d{3}) --> (\d{2}:\d{2}(?::\d{2})?\.\d{3})\]\s?(.*)$/;
+const WORD_RE = /[A-Za-z0-9']+/g;
+const SESSION_RE = /^session [0-9a-fA-F]{16,}$/;
+const ENGINE_RE = /^engine ([A-Za-z0-9_-]+)$/;
+
+function parseStamp(stamp) {
+  const parts = stamp.split(":");
+  const hours = parts.length === 3 ? parts[0] : "0";
+  const minutes = parts.length === 3 ? parts[1] : parts[0];
+  const seconds = parts[parts.length - 1];
+  const [whole, milli] = seconds.split(".");
+  return ((Number(hours) * 60 + Number(minutes)) * 60 + Number(whole)) * 1000 + Number(milli);
+}
+
+function wordTokens(text) {
+  const tokens = [];
+  WORD_RE.lastIndex = 0;
+  let match = WORD_RE.exec(text);
+  while (match) {
+    tokens.push([match[0].toLowerCase(), match.index, match.index + match[0].length]);
+    match = WORD_RE.exec(text);
+  }
+  return tokens;
+}
+
+function parseRaw(text) {
+  const lines = String(text || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+  let title = "";
+  if (lines.length && !LINE_RE.test(lines[0]) && lines.slice(0, 6).some((line) => SESSION_RE.test(line))) {
+    title = lines[0].trim();
+  }
+  const entries = [];
+  lines.forEach((line) => {
+    const match = LINE_RE.exec(line);
+    if (!match) return;
+    const spoken = match[3].replace(/\s+/g, " ").trim();
+    if (!spoken) return;
+    entries.push({ start_ms: parseStamp(match[1]), end_ms: parseStamp(match[2]), text: spoken });
+  });
+  entries.sort((a, b) => a.start_ms - b.start_ms || a.end_ms - b.end_ms);
+  return { title, entries };
+}
+
+function sharedPrefix(previous, next) {
+  const prevTokens = wordTokens(previous);
+  const nextTokens = wordTokens(next);
+  const limit = Math.min(prevTokens.length, nextTokens.length);
+  for (let size = limit; size > 0; size -= 1) {
+    const left = prevTokens.slice(-size).map((token) => token[0]).join("\0");
+    const right = nextTokens.slice(0, size).map((token) => token[0]).join("\0");
+    if (left === right) return size;
+  }
+  return 0;
+}
+
+function remainder(text, shared) {
+  const words = wordTokens(text);
+  if (shared <= 0) return text.trim();
+  if (shared >= words.length) return "";
+  return text.slice(words[shared - 1][2]).trim();
+}
+
+function comparisonText(kept) {
+  if (!kept.length) return "";
+  const last = kept[kept.length - 1].text;
+  if (wordTokens(last).length <= 3 && kept.length > 1) {
+    return `${kept[kept.length - 2].text} ${last}`;
+  }
+  return last;
+}
+
+function technicalRepeat(previous, next) {
+  const gap = next.start_ms - previous.end_ms;
+  const overlaps = next.start_ms < previous.end_ms;
+  const contained = next.start_ms >= previous.start_ms && next.end_ms <= previous.end_ms + 200;
+  return overlaps || contained || gap <= BOUNDARY_GAP_MS;
+}
+
+function appendText(base, addition, continued) {
+  addition = addition.trim();
+  if (!addition) return base;
+  if (!base) return addition;
+  if (continued && base.endsWith("...")) base = base.slice(0, -3).trimEnd();
+  else if (continued && base.endsWith("…")) base = base.slice(0, -1).trimEnd();
+  if (".,;:!?".includes(addition[0])) return base + addition;
+  return `${base} ${addition}`;
+}
+
+function transcriptEngine(text) {
+  const lines = String(text || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n").slice(0, 8);
+  for (const line of lines) {
+    const match = ENGINE_RE.exec(line.trim());
+    if (match) return match[1];
+  }
+  return null;
+}
+
+function cleanEntries(entries, dedupeOverlap = true) {
+  const kept = [];
+  const continued = [];
+  entries.forEach((entry) => {
+    let text = entry.text;
+    let didContinue = false;
+    if (dedupeOverlap && kept.length && technicalRepeat(kept[kept.length - 1], entry)) {
+      const shared = sharedPrefix(comparisonText(kept), text);
+      if (shared) {
+        text = remainder(text, shared);
+        didContinue = true;
+      }
+    }
+    text = text.trim();
+    if (!text) return;
+    kept.push({ start_ms: entry.start_ms, end_ms: entry.end_ms, text });
+    continued.push(didContinue);
+  });
+  const paragraphs = [];
+  let current = "";
+  let previous = null;
+  kept.forEach((entry, index) => {
+    if (previous && entry.start_ms - previous.end_ms >= PAUSE_MS && current) {
+      paragraphs.push(current.trim());
+      current = entry.text;
+    } else {
+      current = appendText(current, entry.text, continued[index]);
+    }
+    previous = entry;
+  });
+  if (current.trim()) paragraphs.push(current.trim());
+  return paragraphs.join("\n\n");
+}
+
+function cleanTranscript(raw, title) {
+  const parsed = parseRaw(raw);
+  const heading = (parsed.title || title || "").trim();
+  const body = cleanEntries(parsed.entries, transcriptEngine(raw) !== "longform");
+  if (heading && body) return `${heading}\n\n${body}\n`;
+  if (heading) return `${heading}\n`;
+  if (body) return `${body}\n`;
+  return "";
+}
+
+function exportFilename(title, kind) {
+  const base = String(title || "").trim().replace(/[\\/:*?"<>|]+/g, "-").trim() || "transcript";
+  return `${base}-${kind}.txt`;
+}
+
+function selectedFormat() {
+  const chosen = document.querySelector("input[name='transcript-format']:checked");
+  return chosen ? chosen.value : "clean";
+}
+
+function exportBody() {
+  const raw = transcriptEl.value;
+  return selectedFormat() === "raw" ? raw : cleanTranscript(raw, titleEl.value);
+}
+
+function exportName() {
+  const parsed = parseRaw(transcriptEl.value).title;
+  return exportFilename(parsed || titleEl.value || "transcript", selectedFormat());
+}
+
+document.querySelector("#copy").addEventListener("click", async () => {
+  const text = exportBody();
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (error) {
+    const box = document.querySelector("#export-text");
+    box.value = text;
+    box.focus();
+    box.select();
+    setError("Clipboard is blocked. The transcript is selected so you can copy it.");
+  }
+});
+document.querySelector("#copy-diag").addEventListener("click", async () => {
+  const text = diagnosticsText();
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (error) {
+    const box = document.querySelector("#diag-copy");
+    box.value = text;
+    box.focus();
+    box.select();
+    setError("Clipboard is blocked. The diagnostics are selected so you can copy them.");
+  }
+});
+document.querySelector("#save-log").addEventListener("click", () => {
+  const blob = new Blob([`${diagnosticsText()}\n\n${state.events.join("\n")}\n`], { type: "text/plain" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "moon-transcribe-debug.txt";
+  link.click();
+  URL.revokeObjectURL(url);
+});
+document.querySelector("#download").addEventListener("click", () => {
+  const blob = new Blob([exportBody()], { type: "text/plain" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = exportName();
+  link.click();
+  URL.revokeObjectURL(url);
+});
+
+setInterval(() => {
+  refreshStatus().catch(() => {});
+  pollSession().catch(() => {});
+  uploadPending().catch(() => {});
+}, 2000);
+setTranscript("");
+refreshStatus();
+refreshLists();
+renderStatus();
+</script>
+</body>
+</html>

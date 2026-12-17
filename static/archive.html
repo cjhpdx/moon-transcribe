@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MOON :: TRANSCRIBE — Archive</title>
+  <style>
+    :root { color-scheme: light; }
+    * { border-radius: 0; box-shadow: none; }
+    html, body {
+      margin: 0;
+      background: #C0C0C0;
+      color: #000;
+      font-family: "MS Sans Serif", Tahoma, Geneva, sans-serif;
+      font-size: 13px;
+      line-height: 1.25;
+    }
+    .titlebar {
+      background: #000080;
+      color: #fff;
+      font-weight: bold;
+      letter-spacing: 0.06em;
+      padding: 3px 8px;
+    }
+    main { max-width: 44rem; margin: 0 auto; padding: 6px 10px 18px; }
+    h1 {
+      margin: 8px 0 2px;
+      text-align: center;
+      font-family: "Times New Roman", Times, serif;
+      font-size: 22px;
+      font-weight: bold;
+    }
+    h2 { margin: 2px 0 4px; font-size: 13px; }
+    hr {
+      border: 0;
+      border-top: 1px solid #808080;
+      border-bottom: 1px solid #fff;
+      margin: 7px 0;
+      height: 0;
+    }
+    a { color: #0000EE; }
+    a:visited { color: #551A8B; }
+    label { display: block; margin: 4px 0 2px; }
+    input[type="text"], button { font-family: inherit; font-size: 13px; }
+    input[type="text"] {
+      width: 100%;
+      box-sizing: border-box;
+      background: #fff;
+      color: #000;
+      border: 2px solid;
+      border-color: #404040 #fff #fff #404040;
+      padding: 1px 3px;
+    }
+    button {
+      background: #C0C0C0;
+      color: #000;
+      border: 2px solid;
+      border-color: #fff #404040 #404040 #fff;
+      padding: 2px 12px;
+      min-width: 4.5rem;
+    }
+    button:active:not(:disabled) { border-color: #404040 #fff #fff #404040; }
+    button:disabled { color: #808080; }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 4px 0; }
+    .status { margin: 2px 0; }
+    .error { margin: 2px 0; min-height: 1em; color: #800000; }
+    ul { margin: 2px 0 6px; padding-left: 1.2rem; }
+    li { margin: 4px 0; }
+    .meeting-meta { margin: 1px 0; }
+    .meeting-actions { margin: 2px 0 6px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .pager { margin: 8px 0; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  </style>
+</head>
+<body>
+<div class="titlebar">MOON :: TRANSCRIBE</div>
+<main>
+  <h1>Transcript archive</h1>
+  <p class="status"><a href="/">Back to Moon Transcribe</a></p>
+  <hr>
+  <label for="search">Search titles</label>
+  <div class="row">
+    <input id="search" type="text" maxlength="200" placeholder="Meeting title">
+    <button id="search-btn" type="button">Search</button>
+    <button id="clear-btn" type="button">Clear</button>
+  </div>
+  <p id="summary" class="status">Loading…</p>
+  <p id="error" class="error"></p>
+  <ul id="archive"></ul>
+  <div class="pager">
+    <button id="prev" type="button" disabled>Previous</button>
+    <span id="page-label">Page 1</span>
+    <button id="next" type="button" disabled>Next</button>
+  </div>
+</main>
+<script>
+const PAGE_SIZE = 25;
+const archiveEl = document.querySelector("#archive");
+const summaryEl = document.querySelector("#summary");
+const errorEl = document.querySelector("#error");
+const searchEl = document.querySelector("#search");
+const pageLabel = document.querySelector("#page-label");
+const prevBtn = document.querySelector("#prev");
+const nextBtn = document.querySelector("#next");
+
+const state = {
+  q: "",
+  offset: 0,
+  total: 0,
+};
+
+const PAUSE_MS = 4000;
+const BOUNDARY_GAP_MS = 150;
+const LINE_RE = /^\[(\d{2}:\d{2}(?::\d{2})?\.\d{3}) --> (\d{2}:\d{2}(?::\d{2})?\.\d{3})\]\s?(.*)$/;
+const WORD_RE = /[A-Za-z0-9']+/g;
+const SESSION_RE = /^session [0-9a-fA-F]{16,}$/;
+const ENGINE_RE = /^engine ([A-Za-z0-9_-]+)$/;
+
+function setError(message) {
+  errorEl.textContent = message || "";
+}
+
+function formatBytes(bytes) {
+  if (bytes === null || bytes === undefined) return "N/A";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KiB`;
+  if (bytes < 1073741824) return `${(bytes / 1048576).toFixed(1)} MiB`;
+  return `${(bytes / 1073741824).toFixed(1)} GiB`;
+}
+
+function formatDuration(ms) {
+  if (ms === null || ms === undefined) return "N/A";
+  const total = Math.max(0, Math.round(ms));
+  const minutes = Math.floor(total / 60000);
+  const seconds = Math.floor((total % 60000) / 1000);
+  const milli = total % 1000;
+  return `${minutes}:${String(seconds).padStart(2, "0")}.${String(milli).padStart(3, "0")}`;
+}
+
+function formatLocalDateTime(iso) {
+  if (!iso) return "N/A";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return String(iso);
+  return date.toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
+function audioAvailability(item) {
+  if (item.audio_status === "retained" || item.audio_status === "partial") {
+    return `${item.audio_status} (${formatBytes(item.audio_bytes)})`;
+  }
+  return "unavailable";
+}
+
+function parseStamp(stamp) {
+  const parts = stamp.split(":");
+  const hours = parts.length === 3 ? parts[0] : "0";
+  const minutes = parts.length === 3 ? parts[1] : parts[0];
+  const seconds = parts[parts.length - 1];
+  const [whole, milli] = seconds.split(".");
+  return ((Number(hours) * 60 + Number(minutes)) * 60 + Number(whole)) * 1000 + Number(milli);
+}
+
+function wordTokens(text) {
+  const tokens = [];
+  WORD_RE.lastIndex = 0;
+  let match = WORD_RE.exec(text);
+  while (match) {
+    tokens.push([match[0].toLowerCase(), match.index, match.index + match[0].length]);
+    match = WORD_RE.exec(text);
+  }
+  return tokens;
+}
+
+function parseRaw(text) {
+  const lines = String(text || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+  let title = "";
+  if (lines.length && !LINE_RE.test(lines[0]) && lines.slice(0, 6).some((line) => SESSION_RE.test(line))) {
+    title = lines[0].trim();
+  }
+  const entries = [];
+  lines.forEach((line) => {
+    const match = LINE_RE.exec(line);
+    if (!match) return;
+    const spoken = match[3].replace(/\s+/g, " ").trim();
+    if (!spoken) return;
+    entries.push({
+      start_ms: parseStamp(match[1]),
+      end_ms: parseStamp(match[2]),
+      text: spoken,
+    });
+  });
+  return { title, entries };
+}
+
+function transcriptEngine(raw) {
+  const lines = String(raw || "").replace(/\r\n/g, "\n").split("\n");
+  for (const line of lines.slice(0, 8)) {
+    const match = ENGINE_RE.exec(line.trim());
+    if (match) return match[1];
+  }
+  return "";
+}
+
+function comparisonText(entries) {
+  return entries.map((entry) => entry.text).join(" ");
+}
+
+function sharedPrefix(previous, next) {
+  const left = wordTokens(previous);
+  const right = wordTokens(next);
+  let count = 0;
+  while (count < left.length && count < right.length && left[count][0] === right[count][0]) count += 1;
+  if (!count) return "";
+  return next.slice(0, right[count - 1][2]);
+}
+
+function remainder(text, prefix) {
+  if (!prefix) return text;
+  if (text.toLowerCase().startsWith(prefix.toLowerCase())) {
+    return text.slice(prefix.length).replace(/^\s+/, "");
+  }
+  return text;
+}
+
+function technicalRepeat(previous, next) {
+  if (!previous) return false;
+  if (next.start_ms < previous.end_ms) return true;
+  if (next.start_ms - previous.end_ms <= BOUNDARY_GAP_MS) return true;
+  return false;
+}
+
+function appendText(current, text, continued) {
+  if (!current) return text;
+  if (continued) return `${current}${/[-']$/.test(current) ? "" : " "}${text}`.replace(/\s+/g, " ").trim();
+  return `${current} ${text}`.replace(/\s+/g, " ").trim();
+}
+
+function cleanEntries(entries, dedupeOverlap = true) {
+  const kept = [];
+  const continued = [];
+  entries.forEach((entry) => {
+    let text = entry.text;
+    let didContinue = false;
+    if (dedupeOverlap && kept.length && technicalRepeat(kept[kept.length - 1], entry)) {
+      const shared = sharedPrefix(comparisonText(kept), text);
+      if (shared) {
+        text = remainder(text, shared);
+        didContinue = true;
+      }
+    }
+    text = text.trim();
+    if (!text) return;
+    kept.push({ start_ms: entry.start_ms, end_ms: entry.end_ms, text });
+    continued.push(didContinue);
+  });
+  const paragraphs = [];
+  let current = "";
+  let previous = null;
+  kept.forEach((entry, index) => {
+    if (previous && entry.start_ms - previous.end_ms >= PAUSE_MS && current) {
+      paragraphs.push(current.trim());
+      current = entry.text;
+    } else {
+      current = appendText(current, entry.text, continued[index]);
+    }
+    previous = entry;
+  });
+  if (current.trim()) paragraphs.push(current.trim());
+  return paragraphs.join("\n\n");
+}
+
+function cleanTranscript(raw, title) {
+  const parsed = parseRaw(raw);
+  const heading = (parsed.title || title || "").trim();
+  const body = cleanEntries(parsed.entries, transcriptEngine(raw) !== "longform");
+  if (heading && body) return `${heading}\n\n${body}\n`;
+  if (heading) return `${heading}\n`;
+  if (body) return `${body}\n`;
+  return "";
+}
+
+function exportFilename(title, kind) {
+  const base = String(title || "").trim().replace(/[\\/:*?"<>|]+/g, "-").trim() || "transcript";
+  return `${base}-${kind}.txt`;
+}
+
+function saveTextFile(name, text) {
+  const blob = new Blob([text], { type: "text/plain" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+async function downloadTranscript(item, kind) {
+  const response = await fetch(`/api/transcripts/${item.id}.txt`);
+  if (!response.ok) throw new Error("Transcript download failed.");
+  const raw = await response.text();
+  const body = kind === "raw" ? raw : cleanTranscript(raw, item.title);
+  saveTextFile(exportFilename(item.title, kind), body);
+}
+
+async function renameMeeting(item) {
+  const proposed = window.prompt("Meeting title", item.title);
+  if (proposed === null) return;
+  const title = proposed.trim();
+  if (!title) {
+    setError("A meeting title cannot be empty.");
+    return;
+  }
+  const response = await fetch(`/api/sessions/${item.id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title }),
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    throw new Error(typeof payload.detail === "string" ? payload.detail : "The meeting could not be renamed.");
+  }
+  await loadPage();
+}
+
+async function deleteRetainedAudio(item) {
+  const confirmed = window.confirm(`Delete retained audio for "${item.title}"? The transcript will be kept.`);
+  if (!confirmed) return;
+  const response = await fetch(`/api/sessions/${item.id}/audio`, { method: "DELETE" });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    throw new Error(typeof payload.detail === "string" ? payload.detail : "Audio could not be deleted.");
+  }
+  await loadPage();
+}
+
+function renderItem(item) {
+  const li = document.createElement("li");
+  const title = document.createElement("strong");
+  title.textContent = item.title;
+  li.append(title);
+  const facts = document.createElement("div");
+  facts.className = "meeting-meta";
+  facts.textContent = [
+    formatLocalDateTime(item.finalized_at),
+    `Duration ${formatDuration(item.audio_duration_ms)}`,
+    `Audio ${audioAvailability(item)}`,
+  ].join(" · ");
+  li.append(facts);
+  const actions = document.createElement("div");
+  actions.className = "meeting-actions";
+  const rawBtn = document.createElement("button");
+  rawBtn.type = "button";
+  rawBtn.textContent = "Raw";
+  rawBtn.addEventListener("click", () => {
+    downloadTranscript(item, "raw").catch((error) => setError(error.message));
+  });
+  const cleanBtn = document.createElement("button");
+  cleanBtn.type = "button";
+  cleanBtn.textContent = "Clean";
+  cleanBtn.addEventListener("click", () => {
+    downloadTranscript(item, "clean").catch((error) => setError(error.message));
+  });
+  const renameBtn = document.createElement("button");
+  renameBtn.type = "button";
+  renameBtn.textContent = "Rename";
+  renameBtn.addEventListener("click", () => {
+    renameMeeting(item).catch((error) => setError(error.message));
+  });
+  actions.append(rawBtn, cleanBtn, renameBtn);
+  const audioStatus = item.audio_status === "retained" || item.audio_status === "partial"
+    ? item.audio_status
+    : "unavailable";
+  if (audioStatus !== "unavailable") {
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Delete audio";
+    remove.addEventListener("click", () => {
+      deleteRetainedAudio(item).catch((error) => setError(error.message));
+    });
+    actions.append(remove);
+  }
+  li.append(actions);
+  return li;
+}
+
+function updatePager() {
+  const page = Math.floor(state.offset / PAGE_SIZE) + 1;
+  const pages = Math.max(1, Math.ceil(state.total / PAGE_SIZE));
+  pageLabel.textContent = `Page ${page} of ${pages}`;
+  prevBtn.disabled = state.offset <= 0;
+  nextBtn.disabled = state.offset + PAGE_SIZE >= state.total;
+  if (!state.total) {
+    summaryEl.textContent = state.q ? `No meetings match "${state.q}".` : "No completed meetings.";
+  } else {
+    const start = state.offset + 1;
+    const end = Math.min(state.offset + PAGE_SIZE, state.total);
+    summaryEl.textContent = state.q
+      ? `Showing ${start}–${end} of ${state.total} matching "${state.q}".`
+      : `Showing ${start}–${end} of ${state.total} meetings.`;
+  }
+}
+
+async function loadPage() {
+  setError("");
+  const params = new URLSearchParams({
+    limit: String(PAGE_SIZE),
+    offset: String(state.offset),
+  });
+  if (state.q) params.set("q", state.q);
+  const response = await fetch(`/api/transcripts?${params}`);
+  if (!response.ok) throw new Error("Could not load transcript archive.");
+  const body = await response.json();
+  state.total = body.total;
+  archiveEl.replaceChildren();
+  for (const item of body.transcripts) {
+    archiveEl.append(renderItem(item));
+  }
+  updatePager();
+}
+
+function applySearch() {
+  state.q = searchEl.value.trim();
+  state.offset = 0;
+  loadPage().catch((error) => setError(error.message));
+}
+
+document.querySelector("#search-btn").addEventListener("click", applySearch);
+document.querySelector("#clear-btn").addEventListener("click", () => {
+  searchEl.value = "";
+  applySearch();
+});
+searchEl.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    applySearch();
+  }
+});
+prevBtn.addEventListener("click", () => {
+  state.offset = Math.max(0, state.offset - PAGE_SIZE);
+  loadPage().catch((error) => setError(error.message));
+});
+nextBtn.addEventListener("click", () => {
+  state.offset += PAGE_SIZE;
+  loadPage().catch((error) => setError(error.message));
+});
+
+loadPage().catch((error) => setError(error.message));
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+faster-whisper==1.2.1
+ctranslate2==4.9.1
+# faster-whisper 1.2.1 passes metadata_errors to av.open. PyAV 19 removed it.
+av==18.1.0
+fastapi==0.165.1
+uvicorn==0.55.0
+python-multipart==0.0.34
+httpx==0.29.0
+pytest==9.2.0

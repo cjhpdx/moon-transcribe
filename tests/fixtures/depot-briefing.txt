@@ -1,0 +1,13 @@
+Depot briefing
+
+session b1b2c3d4e5f60718
+started 2026-01-15T18:02:00+00:00
+
+[00:01.000 --> 00:14.000] Before we change the checklist I want to walk through the harbor sensor
+[00:13.500 --> 00:22.000] sensor layout and the spare batteries
+[00:30.000 --> 00:34.000] The dock lights should stay on
+[00:58.000 --> 01:00.000] I really like
+[00:59.800 --> 01:12.000] I really like the paper backup for the tide table.
+[01:23.000 --> 01:29.000] The current map is fine
+[01:30.000 --> 01:33.000] for the morning shift
+[01:45.000 --> 01:48.000] We can add one more column for the spare radios.

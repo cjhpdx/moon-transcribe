@@ -1,0 +1,14 @@
+Overlap sample
+
+session c1b2c3d4e5f60718
+started 2026-01-15T18:04:00+00:00
+
+[00:01.000 --> 00:08.000] the sensor report is ready for review
+[00:22.000 --> 00:25.000] We have the spare radios on the bench
+[01:54.000 --> 01:58.000] I wonder if we can run two checks at the same time.
+[01:59.000 --> 02:00.000] Please.
+[02:00.000 --> 02:00.200] at the same time please
+[02:58.000 --> 03:00.000] Got one
+[03:00.000 --> 03:01.400] Got one extra label.
+[05:28.000 --> 05:30.000] Beacon 5.
+[05:30.000 --> 05:30.200] BEACON V

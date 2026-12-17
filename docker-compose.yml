@@ -1,0 +1,41 @@
+name: moon-transcribe
+
+services:
+  moon-transcribe:
+    build: .
+    image: moon-transcribe:2.0
+    container_name: moon-transcribe
+    restart: unless-stopped
+    user: "1000:1000"
+    devices:
+      - nvidia.com/gpu=all
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      HF_HOME: /models
+      HUGGINGFACE_HUB_CACHE: /models/hub
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      HF_HUB_OFFLINE: "1"
+      MOON_DATA: /data
+      MOON_CERT: /certs/server.crt
+      MOON_KEY: /certs/server.key
+      MOON_MODEL_CACHE: /models/hub
+      MOON_PORT: "8765"
+      MOON_TITLE_MODEL: /title-model/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf
+      MOON_LLAMA_COMPLETION: /opt/llama/llama-completion
+      MOON_LLAMA_TOKENIZE: /opt/llama/llama-tokenize
+    volumes:
+      - ./models:/models:ro
+      - ${MOON_TITLE_MODEL_DIR}:/title-model:ro
+      - ./data:/data
+      - ./secrets:/certs:ro
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import ssl, urllib.request; urllib.request.urlopen("https://127.0.0.1:8765/health", context=ssl._create_unverified_context(), timeout=5)
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
